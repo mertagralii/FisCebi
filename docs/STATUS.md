@@ -16,6 +16,8 @@
 - Onaylı tasarımlar: `docs/design/screens.html` ve `docs/design/screens-v2.html` (asistan, arşiv, ayarlar, koyu tema; tarayıcıda açılır).
 - Gerçek API anahtarı `src/ReceiptPocket/Resources/Raw/ai.env` dosyasında (`ANTHROPIC_API_KEY`, git'e girmez).
 
+- Tanıtım videosu hazırlandı: `FisCebi_tanitim.mp4` (dikey 1080x1920, yaklaşık 5,5 dk, git'e girmez). Ham çekim `IMG_3891.MOV` Whisper ile yazıya döküldü, tekrarlar ve duraklamalar kesildi, ses temizlendi; uygulama emülatörde bölüm bölüm kaydedildi ve konuşmaya göre yakınlaştırma, dokunma efekti ve altyazıyla kurgulandı (HyperFrames).
+
 ## Kalan
 - Sesli giriş emülatörde mikrofon olmadığı için yalnızca arayüz ve hata durumu olarak denendi; gerçek telefonda denenmeli.
 - Kullanım tutarı tahminidir (model fiyatı x token); faturadaki tutarla birebir aynı olmayabilir.
@@ -33,4 +35,5 @@ dotnet build -f net10.0-android -t:Install "-p:JavaSdkDirectory=/Applications/An
 ```
 
 ## Sırada
-- Tanıtım videosu, Drive'a yükleme, WhatsApp grubunda paylaşım.
+- Videoyu izleyip düzeltme isteklerini iletmek (istenirse fon müziği eklenebilir).
+- Drive'a yükleme, WhatsApp grubunda paylaşım.
