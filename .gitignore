@@ -5,3 +5,7 @@ obj/
 *.user
 .DS_Store
 src/ReceiptPocket/Resources/Raw/ai.env
+*.mp4
+*.MOV
+*.mov
+*.srt
