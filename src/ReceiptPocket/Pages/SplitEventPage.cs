@@ -80,7 +80,7 @@ public sealed class SplitEventPage : AppPage
         if (aiCount > 0)
         {
             var hint = HintPanel($"Yapay zekâ {aiCount} kalemi kişisel olarak işaretledi. Hesaplamadan önce kontrol et.",
-                Theme.PrimaryTint, Theme.PrimaryDark, Theme.Primary);
+                Theme.PrimaryTint, Theme.PrimaryStrongText, Theme.Primary);
             hint.Margin = new Thickness(16, 14, 16, 0);
             body.Add(hint);
             animated.Add(hint);

@@ -7,12 +7,14 @@ namespace ReceiptPocket.Pages;
 public sealed class ReviewPage : AppPage
 {
     private readonly Receipt draft;
+    private readonly byte[] photo;
     private readonly ReceiptForm form;
     private readonly List<VisualElement> animated = [];
 
     public ReviewPage(Receipt draft, byte[] photo)
     {
         this.draft = draft;
+        this.photo = photo;
         form = new ReceiptForm(draft, aiTags: true, editableItems: false);
 
         var thumb = Ui.PhotoThumb(photo, 44, 60, 6);
@@ -28,7 +30,7 @@ public sealed class ReviewPage : AppPage
             VerticalOptions = LayoutOptions.Center,
             Children =
             {
-                Ui.Text("Yapay zekâ doldurdu", 15, Theme.PrimaryDark, medium: true),
+                Ui.Text("Yapay zekâ doldurdu", 15, Theme.PrimaryStrongText, medium: true),
                 Ui.Text("AI etiketli alanları kontrol et.", 13, Theme.PrimaryTintText)
             }
         }, 1, 0);
@@ -58,6 +60,7 @@ public sealed class ReviewPage : AppPage
             return;
         }
 
+        PhotoStore.Save(draft.Id, photo);
         ReceiptStore.Instance.Add(draft);
         AppState.Month = new DateTime(draft.Date.Year, draft.Date.Month, 1);
         AppState.ShowHomeOnReturn = true;

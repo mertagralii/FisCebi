@@ -18,7 +18,7 @@ public sealed class ReadErrorPage : AppPage
         thumb.Margin = new Thickness(12, 12, 12, 0);
         var backdrop = new Border
         {
-            BackgroundColor = Color.FromArgb("#EDEDED"),
+            BackgroundColor = Theme.PaperBackdrop,
             StrokeThickness = 0,
             StrokeShape = Ui.Rounded(8),
             Margin = new Thickness(12, 12, 12, 0)
@@ -84,7 +84,7 @@ public sealed class ReadErrorPage : AppPage
                 ColumnSpacing = 12,
                 ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }
             };
-            row.Add(Ui.IconTile(icon, Theme.NeutralIcon, Color.FromArgb("#F4F4F4")), 0, 0);
+            row.Add(Ui.IconTile(icon, Theme.NeutralIcon, Theme.NeutralTint), 0, 0);
             row.Add(new VerticalStackLayout
             {
                 Spacing = 2,
@@ -119,7 +119,7 @@ public sealed class ReadErrorPage : AppPage
             var manual = new Border
             {
                 BackgroundColor = Theme.Surface,
-                Stroke = new SolidColorBrush(Color.FromArgb("#C9C9C9")),
+                Stroke = new SolidColorBrush(Theme.CheckboxBorder),
                 StrokeThickness = 1,
                 StrokeDashArray = [4, 3],
                 StrokeShape = Ui.Rounded(16),

@@ -30,6 +30,11 @@ public sealed class SummaryView : ContentView, ITabView
 
         var stack = Ui.Stack(14, new Thickness(16, 0, 16, 48));
         stack.Add(Track(BuildOverview(current, previous)));
+        if (current.Count > 0)
+        {
+            stack.Add(Track(BuildStrip(current)));
+        }
+
         stack.Add(Track(BuildComment()));
         stack.Add(Track(BuildCategories(current, previous)));
 
@@ -184,7 +189,7 @@ public sealed class SummaryView : ContentView, ITabView
 
     private View BuildComment()
     {
-        commentTitle = Ui.Text("Yapay zekâ yorumu", 14, Theme.PrimaryDark, medium: true);
+        commentTitle = Ui.Text("Yapay zekâ yorumu", 14, Theme.PrimaryStrongText, medium: true);
         var header = new Grid
         {
             ColumnSpacing = 10,
@@ -258,7 +263,7 @@ public sealed class SummaryView : ContentView, ITabView
             {
                 HeightRequest = 13,
                 CornerRadius = 6,
-                Color = Color.FromArgb("#D3E7DD"),
+                Color = Theme.PrimaryTintLine,
                 HorizontalOptions = LayoutOptions.Start,
                 WidthRequest = 300 * width
             };
@@ -277,7 +282,7 @@ public sealed class SummaryView : ContentView, ITabView
         commentTitle.Text = "Yapay zekâ yorumu";
         StopPulses();
         commentBody.Clear();
-        var label = Ui.Text(text, 15, Color.FromArgb("#1E3B30"));
+        var label = Ui.Text(text, 15, Theme.PrimaryTintBody);
         label.LineHeight = 1.3;
         commentBody.Add(label);
         _ = Motion.FadeIn(label, 300);
@@ -291,12 +296,54 @@ public sealed class SummaryView : ContentView, ITabView
         }
     }
 
+    private View BuildStrip(IReadOnlyList<Receipt> current)
+    {
+        var header = new Grid
+        {
+            Padding = new Thickness(0, 0, 16, 10),
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }
+        };
+        var isCurrentMonth = AppState.Month.Year == DateTime.Today.Year && AppState.Month.Month == DateTime.Today.Month;
+        var stripTitle = isCurrentMonth ? "Bu ayın fişleri" : $"{Theme.MonthTitle(AppState.Month)} fişleri";
+        header.Add(Ui.Text($"{stripTitle} · {current.Count}", 13, Theme.TextSecondary, medium: true), 0, 0);
+        var all = Ui.Text("Tümü", 13, Theme.Primary, medium: true);
+        header.Add(Ui.OnTap(new ContentView { Content = all, Padding = new Thickness(12, 4, 0, 4) },
+            () => root.OpenAsync(new ArchivePage(AppState.Month, null))), 1, 0);
+
+        var row = new HorizontalStackLayout { Spacing = 10, Padding = new Thickness(0, 0, 16, 0) };
+        for (var i = 0; i < current.Count; i++)
+        {
+            var receipt = current[i];
+            var index = i;
+            var name = Ui.Text(receipt.Merchant, 13, medium: true);
+            name.LineBreakMode = LineBreakMode.TailTruncation;
+            var amount = Ui.Money(receipt.Total, 12, Theme.TextSecondary);
+            amount.HorizontalOptions = LayoutOptions.Start;
+            var item = new VerticalStackLayout
+            {
+                WidthRequest = 96,
+                Spacing = 6,
+                Children = { ReceiptVisual.Frame(receipt, 118, 84, 5.6, 12), name, amount }
+            };
+            SemanticProperties.SetDescription(item, $"{receipt.Merchant} fişi");
+            row.Add(Ui.OnTap(new ContentView { Content = item }, () => root.OpenAsync(new PhotoViewerPage(current, index))));
+        }
+
+        var scroll = new ScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Content = row
+        };
+        return Ui.Card(new VerticalStackLayout { Spacing = 0, Children = { header, scroll } }, new Thickness(16, 14, 0, 14));
+    }
+
     private View BuildCategories(IReadOnlyList<Receipt> current, IReadOnlyList<Receipt> previous)
     {
         var stack = new VerticalStackLayout { Spacing = 0 };
         stack.Add(new Label
         {
-            Text = "Kategoriler · geçen aya göre",
+            Text = "Kategoriler · dokun, fişleri gör",
             FontSize = 13,
             FontFamily = Theme.SansMedium,
             TextColor = Theme.TextSecondary,
@@ -381,7 +428,8 @@ public sealed class SummaryView : ContentView, ITabView
             {
                 new ColumnDefinition(GridLength.Auto),
                 new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(new GridLength(96))
+                new ColumnDefinition(new GridLength(96)),
+                new ColumnDefinition(GridLength.Auto)
             }
         };
         grid.Add(Ui.Tile(category, 38, 12, 20), 0, 0);
@@ -399,6 +447,8 @@ public sealed class SummaryView : ContentView, ITabView
             HorizontalOptions = LayoutOptions.End,
             Children = { amountLabel, delta }
         }, 2, 0);
-        return grid;
+        grid.Add(new IconView("chevR", 18, Theme.ChevronMuted, 2f), 3, 0);
+        SemanticProperties.SetDescription(grid, $"{category} fişleri");
+        return Ui.OnTap(grid, () => root.OpenAsync(new ArchivePage(AppState.Month, category)));
     }
 }

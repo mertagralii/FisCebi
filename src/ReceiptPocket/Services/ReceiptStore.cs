@@ -21,6 +21,12 @@ public sealed class ReceiptStore
 
     public void Add(Receipt receipt)
     {
+        if (Items.Any(r => r.Id == receipt.Id))
+        {
+            Update(receipt);
+            return;
+        }
+
         Items.Add(receipt);
         Save();
     }

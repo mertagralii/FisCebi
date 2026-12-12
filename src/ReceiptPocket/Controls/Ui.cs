@@ -129,7 +129,7 @@ public static class Ui
             WidthRequest = size,
             HeightRequest = size,
             BackgroundColor = background,
-            Stroke = ring ? new SolidColorBrush(Colors.White) : null,
+            Stroke = ring ? new SolidColorBrush(Theme.Surface) : null,
             StrokeThickness = ring ? 2 : 0,
             StrokeShape = new Ellipse(),
             VerticalOptions = LayoutOptions.Center,

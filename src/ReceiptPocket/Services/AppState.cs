@@ -38,6 +38,7 @@ public static class AppState
     public static void ResetData()
     {
         ReceiptStore.Instance.Reset();
+        PhotoStore.DeleteAll();
         SplitStore.Instance.Reset();
         MonthComments.Clear();
         Preferences.Default.Set(SeedVersionKey, CurrentSeedVersion);

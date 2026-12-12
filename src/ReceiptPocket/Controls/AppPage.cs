@@ -45,9 +45,9 @@ public abstract class AppPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        var dark = DarkSystemBars;
-        SystemBars.Apply(dark ? Theme.CameraBackground : Theme.PageBackground, dark);
-        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(150), () => SystemBars.Apply(dark ? Theme.CameraBackground : Theme.PageBackground, dark));
+        var dark = DarkSystemBars || Theme.IsDark;
+        SystemBars.Apply(DarkSystemBars ? Theme.CameraBackground : Theme.PageBackground, dark);
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(150), () => SystemBars.Apply(DarkSystemBars ? Theme.CameraBackground : Theme.PageBackground, dark));
         if (!entered)
         {
             entered = true;

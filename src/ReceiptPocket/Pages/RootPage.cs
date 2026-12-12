@@ -18,7 +18,7 @@ public sealed class RootPage : AppPage
     private readonly Dictionary<string, View> tabs = new();
     private string currentKey = "home";
 
-    public RootPage()
+    public RootPage(string startTab = "home")
     {
         tabs["home"] = new HomeView(this);
         tabs["summary"] = new SummaryView(this);
@@ -30,11 +30,16 @@ public sealed class RootPage : AppPage
         var fab = BuildScanButton();
         Grid.SetRowSpan(fab, 2);
         Root.Add(fab, 0, 1);
-        ShowTab("home", animate: false);
+        ShowTab(startTab, animate: false);
     }
 
     protected override void OnAppearing()
     {
+        if (App.ApplyPendingTheme())
+        {
+            return;
+        }
+
         if (AppState.ShowHomeOnReturn)
         {
             AppState.ShowHomeOnReturn = false;
@@ -160,7 +165,7 @@ public sealed class RootPage : AppPage
             WidthRequest = 62,
             HeightRequest = 62,
             BackgroundColor = Theme.Primary,
-            Stroke = new SolidColorBrush(Colors.White),
+            Stroke = new SolidColorBrush(Theme.Surface),
             StrokeThickness = 5,
             StrokeShape = new Ellipse(),
             HorizontalOptions = LayoutOptions.Center,

@@ -50,7 +50,7 @@ public sealed class SplitAssignPage : AppPage
                 Stroke = selected ? null : new SolidColorBrush(Theme.InputBorder),
                 StrokeThickness = selected ? 0 : 1,
                 StrokeShape = Ui.Rounded(18),
-                Content = Ui.Text($"{item.Merchant} · {item.Payer}", 14, selected ? Colors.White : Theme.Text, medium: true)
+                Content = Ui.Text($"{item.Merchant} · {item.Payer}", 14, selected ? Theme.Surface : Theme.Text, medium: true)
             };
             var id = item.Id;
             Ui.OnTap(tab, () =>
@@ -272,7 +272,7 @@ public sealed class SplitAssignPage : AppPage
     private Task ShowShareSheetAsync(SplitEvent splitEvent, SplitItem item)
     {
         var selected = new HashSet<string>(splitEvent.SharersOf(item));
-        var summaryLabel = Ui.Text("", 14, Theme.PrimaryDark, medium: true);
+        var summaryLabel = Ui.Text("", 14, Theme.PrimaryStrongText, medium: true);
         var perPerson = Ui.MonoText("", 18, Theme.Primary, bold: true);
         Border? saveButton = null;
 
@@ -301,7 +301,7 @@ public sealed class SplitAssignPage : AppPage
             {
                 var on = selected.Contains(name);
                 box.BackgroundColor = on ? Theme.Primary : Theme.Surface;
-                box.Stroke = new SolidColorBrush(on ? Theme.Primary : Color.FromArgb("#C9C9C9"));
+                box.Stroke = new SolidColorBrush(on ? Theme.Primary : Theme.CheckboxBorder);
                 box.StrokeThickness = on ? 0 : 2;
                 box.Content = on ? new IconView("check", 16, Colors.White, 3f) : null;
             }

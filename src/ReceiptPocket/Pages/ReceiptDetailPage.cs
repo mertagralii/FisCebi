@@ -146,6 +146,7 @@ public sealed class ReceiptDetailPage : AppPage
         buttons.Add(Ui.Button("Sil", null, ButtonKind.Danger, async () =>
         {
             ReceiptStore.Instance.Delete(receipt.Id);
+            PhotoStore.Delete(receipt.Id);
             await CloseSheetAsync();
             await Navigation.PopAsync();
         }), 1, 0);

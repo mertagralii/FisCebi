@@ -17,6 +17,8 @@ public static class AnalyzerProvider
 {
     private static IReceiptAnalyzer? analyzer;
 
+    public static ClaudeClient? Client { get; private set; }
+
     public static async Task<IReceiptAnalyzer> GetAsync()
     {
         if (analyzer is not null)
@@ -25,9 +27,16 @@ public static class AnalyzerProvider
         }
 
         var apiKey = await ReadApiKeyAsync();
-        analyzer = string.IsNullOrWhiteSpace(apiKey)
-            ? new DemoReceiptAnalyzer()
-            : new ClaudeReceiptAnalyzer(apiKey);
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            analyzer = new DemoReceiptAnalyzer();
+        }
+        else
+        {
+            Client = new ClaudeClient(apiKey);
+            analyzer = new ClaudeReceiptAnalyzer(Client);
+        }
+
         return analyzer;
     }
 

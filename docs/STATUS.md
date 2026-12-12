@@ -7,12 +7,19 @@
 - Fiş detayı, düzenleme ve alttan açılan silme onayı.
 - Aylık özet: halka grafik, geçen ayla karşılaştırma, yapay zekâ yorumu (ay bazında önbellek), kategori çubukları.
 - Ortak hesap: etkinlik oluşturma, fiş ekleme (ödeyen seçilir), yapay zekânın kişisel kalem önerisi, kalem paylaşım penceresi, "kim kime ne gönderecek" sonucu (kuruş bazlı hesap).
-- Ayarlar: ad, yapay zekâ durumu, örnek verileri yeniden yükleme.
+- Ayarlar: ad, görünüm (Açık / Koyu / Sistem), yapay zekâ modeli (Haiku / Sonnet / Opus), düşünme eforu (Düşük / Orta / Yüksek), bu ayın kullanımı (istek, token, tahmini $ ve özelliğe göre dağılım), örnek verileri yeniden yükleme.
+- Koyu tema: bütün ekranlar `Theme.IsDark`'a göre renk alıyor; tema değişince ana sayfa yeniden kuruluyor.
+- Fiş arşivi: taranan fişin fotoğrafı `AppDataDirectory/photos` altında saklanıyor; fotoğrafı olmayan fişler kalemlerden "kâğıt fiş" olarak çiziliyor. Özette "Bu ayın fişleri" şeridi, kategoriye dokununca filtreli arşiv, büyütülebilir ve kaydırılabilir fotoğraf görüntüleyici.
+- Asistan: ana sayfadaki "Asistan" ve üstteki parıltı düğmesiyle açılıyor. Fişlerle ilgili soruları cevaplıyor, ilgili fişleri kart olarak gösteriyor; fiş ekleme, düzeltme ve silme önerilerini onay kartıyla sunuyor (onaysız kayıt yok). Sohbetten fotoğraf çekip fiş okutma ve Android ses tanımayla konuşma var.
+- Claude istekleri tek istemciden geçiyor (`Services/ClaudeClient.cs`): seçili model ve efor, Sonnet/Opus'ta reddetme durumunda sunucu taraflı yedek model, kullanım kaydı.
 - Emülatörde bütün ekranlar tasarımla karşılaştırıldı; gerçek Claude ile fiş okuma ve ortak hesaba fiş ekleme denendi.
-- Onaylı tasarımlar: `docs/design/screens.html` (tarayıcıda açılır).
+- Onaylı tasarımlar: `docs/design/screens.html` ve `docs/design/screens-v2.html` (asistan, arşiv, ayarlar, koyu tema; tarayıcıda açılır).
 - Gerçek API anahtarı `src/ReceiptPocket/Resources/Raw/ai.env` dosyasında (`ANTHROPIC_API_KEY`, git'e girmez).
 
 ## Kalan
+- Sesli giriş emülatörde mikrofon olmadığı için yalnızca arayüz ve hata durumu olarak denendi; gerçek telefonda denenmeli.
+- Kullanım tutarı tahminidir (model fiyatı x token); faturadaki tutarla birebir aynı olmayabilir.
+- Asistan sohbeti sayfa kapanınca saklanmıyor.
 - Gövde yazı tipi Android sistem fontu; IBM Plex Sans indirilmedi (isteğe bağlı, indirme onayı gerekir). Tutarlar IBM Plex Mono ile.
 - Tarama ekranında canlı kamera önizlemesi yok; deklanşör sistem kamerasını açıyor. Flaş düğmesi yok.
 

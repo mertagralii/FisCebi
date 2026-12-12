@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ReceiptPocket.Models;
@@ -8,19 +7,11 @@ namespace ReceiptPocket.Services;
 
 public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
 {
-    private const string Model = "claude-sonnet-5-5";
+    private readonly ClaudeClient client;
 
-    private readonly HttpClient http;
-
-    public ClaudeReceiptAnalyzer(string apiKey)
+    public ClaudeReceiptAnalyzer(ClaudeClient client)
     {
-        http = new HttpClient
-        {
-            BaseAddress = new Uri("https://api.anthropic.com/"),
-            Timeout = TimeSpan.FromSeconds(90)
-        };
-        http.DefaultRequestHeaders.Add("x-api-key", apiKey);
-        http.DefaultRequestHeaders.Add("anthropic-version", "2023-06-01");
+        this.client = client;
     }
 
     public bool IsLive => true;
@@ -36,7 +27,7 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
             $"Saat okunamazsa time boş olsun. Tarih okunamazsa bugünün tarihini kullan: {DateTime.Today:yyyy-MM-dd}. " +
             "Görsel bir fiş değilse ya da okunamıyorsa merchant boş ve total 0 olsun.";
 
-        var node = ParseObject(await SendAsync(ImageContent(jpegImage, instruction), 4096));
+        var node = ParseObject(await SendAsync(ImageContent(jpegImage, instruction), 16000, AiFeature.Scan));
         var receipt = new Receipt
         {
             Merchant = node["merchant"]?.ToString().Trim() ?? "",
@@ -96,7 +87,7 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
             "kişisel atıştırmalık gibi); gruba ait yiyecek, içecek ve malzemelerde false olsun. Emin değilsen false yaz. " +
             "Görsel bir fiş değilse items boş liste olsun.";
 
-        var node = ParseObject(await SendAsync(ImageContent(jpegImage, instruction), 4096));
+        var node = ParseObject(await SendAsync(ImageContent(jpegImage, instruction), 16000, AiFeature.Scan));
         var receipt = new SplitReceipt
         {
             Merchant = node["merchant"]?.ToString().Trim() ?? "",
@@ -141,7 +132,7 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
             $"Bu ay:\n{Describe(currentMonth)}\n\nGeçen ay:\n{Describe(previousMonth)}";
 
         var content = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = prompt } };
-        return (await SendAsync(content, 400)).Trim();
+        return (await SendAsync(content, 4000, AiFeature.Comment)).Trim();
     }
 
     private static JsonArray ImageContent(byte[] jpegImage, string instruction) =>
@@ -159,11 +150,10 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
         new JsonObject { ["type"] = "text", ["text"] = instruction }
     ];
 
-    private async Task<string> SendAsync(JsonArray content, int maxTokens)
+    private async Task<string> SendAsync(JsonArray content, int maxTokens, AiFeature feature)
     {
         var body = new JsonObject
         {
-            ["model"] = Model,
             ["max_tokens"] = maxTokens,
             ["messages"] = new JsonArray
             {
@@ -171,55 +161,8 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
             }
         };
 
-        HttpResponseMessage response;
-        try
-        {
-            response = await http.PostAsJsonAsync("v1/messages", body);
-        }
-        catch (HttpRequestException)
-        {
-            throw new InvalidOperationException("İnternet bağlantısı kurulamadı. Bağlantını kontrol edip tekrar dene.");
-        }
-        catch (TaskCanceledException)
-        {
-            throw new InvalidOperationException("Yapay zekâ zamanında cevap vermedi. Tekrar dene.");
-        }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new InvalidOperationException($"Yapay zekâ servisi hata verdi ({(int)response.StatusCode}).");
-            }
-
-            JsonNode? json;
-            try
-            {
-                json = JsonNode.Parse(await response.Content.ReadAsStringAsync());
-            }
-            catch (TaskCanceledException)
-            {
-                throw new InvalidOperationException("Yapay zekâ zamanında cevap vermedi. Tekrar dene.");
-            }
-            catch (HttpRequestException)
-            {
-                throw new InvalidOperationException("İnternet bağlantısı kesildi. Tekrar dene.");
-            }
-            catch (JsonException)
-            {
-                throw new InvalidOperationException("Yapay zekâ servisinden anlaşılmayan bir cevap geldi. Tekrar dene.");
-            }
-
-            if (json?["stop_reason"]?.GetValue<string>() == "max_tokens")
-            {
-                throw new InvalidOperationException("Fiş çok uzun olduğu için okuma yarıda kaldı. Bilgileri elle girebilirsin.");
-            }
-
-            var blocks = json?["content"] as JsonArray ?? [];
-            return string.Concat(blocks
-                .Where(b => b?["type"]?.GetValue<string>() == "text")
-                .Select(b => b!["text"]!.GetValue<string>()));
-        }
+        var response = await client.SendAsync(body, feature);
+        return ClaudeClient.TextOf(response);
     }
 
     private static JsonNode ParseObject(string text)

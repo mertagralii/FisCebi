@@ -242,7 +242,7 @@ public sealed class ReadingPage : AppPage
                 default:
                     indicator.Content = new Border
                     {
-                        Stroke = new SolidColorBrush(Color.FromArgb("#DADADA")),
+                        Stroke = new SolidColorBrush(Theme.CheckboxBorder),
                         StrokeThickness = 2,
                         StrokeShape = new Ellipse()
                     };

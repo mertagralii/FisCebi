@@ -11,11 +11,23 @@ public sealed class ReceiptEditPage : AppPage
     private readonly ReceiptForm form;
     private readonly List<VisualElement> animated = [];
 
+    private readonly Func<Receipt, Task>? onDraftSaved;
+
     public ReceiptEditPage(Guid? receiptId)
+        : this(receiptId is { } id ? ReceiptStore.Instance.Find(id)?.Clone() : null, null, false)
     {
-        var existing = receiptId is { } id ? ReceiptStore.Instance.Find(id) : null;
-        isNew = existing is null;
-        working = existing?.Clone() ?? new Receipt { Date = DateTime.Today, Category = "Market" };
+    }
+
+    public ReceiptEditPage(Receipt draft, Func<Receipt, Task> onSaved)
+        : this(draft.Clone(), onSaved, true)
+    {
+    }
+
+    private ReceiptEditPage(Receipt? existing, Func<Receipt, Task>? onSaved, bool isDraft)
+    {
+        onDraftSaved = onSaved;
+        isNew = existing is null || isDraft;
+        working = existing ?? new Receipt { Date = DateTime.Today, Category = "Market" };
         form = new ReceiptForm(working, aiTags: false, editableItems: true);
 
         var body = Ui.Stack(14, new Thickness(16, 4, 16, 24));
@@ -26,7 +38,7 @@ public sealed class ReceiptEditPage : AppPage
         }
 
         SetLayout(
-            Ui.TopBar(isNew ? "Elle fiş ekle" : "Fişi düzenle", leading: "close", onLeading: () => Navigation.PopAsync()),
+            Ui.TopBar(onSaved is not null ? "Fişi düzelt" : isNew ? "Elle fiş ekle" : "Fişi düzenle", leading: "close", onLeading: () => Navigation.PopAsync()),
             Ui.Scroll(body),
             Ui.Footer(
                 (Ui.Button("Vazgeç", null, ButtonKind.Secondary, () => Navigation.PopAsync()), 0),
@@ -42,7 +54,12 @@ public sealed class ReceiptEditPage : AppPage
             return;
         }
 
-        if (isNew)
+        if (onDraftSaved is not null)
+        {
+            await onDraftSaved(working);
+            await Navigation.PopAsync();
+        }
+        else if (isNew)
         {
             ReceiptStore.Instance.Add(working);
             AppState.Month = new DateTime(working.Date.Year, working.Date.Month, 1);

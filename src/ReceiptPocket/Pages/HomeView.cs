@@ -65,7 +65,7 @@ public sealed class HomeView : ContentView, ITabView
         return view;
     }
 
-    private static View BuildGreeting()
+    private View BuildGreeting()
     {
         var name = AppState.UserName;
         var grid = new Grid
@@ -80,7 +80,22 @@ public sealed class HomeView : ContentView, ITabView
             VerticalOptions = LayoutOptions.Center,
             Children = { Ui.Caption("Merhaba,"), Ui.Text(name, 19, medium: true) }
         }, 0, 0);
-        grid.Add(Ui.Avatar(name, 0, 40), 1, 0);
+        var assistant = new Border
+        {
+            WidthRequest = 40,
+            HeightRequest = 40,
+            BackgroundColor = Theme.PrimaryTint,
+            StrokeThickness = 0,
+            StrokeShape = new Ellipse(),
+            Content = new IconView("sparkle", 20, Theme.Primary, 2f)
+        };
+        SemanticProperties.SetDescription(assistant, "Asistan");
+        grid.Add(new HorizontalStackLayout
+        {
+            Spacing = 10,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { Ui.OnTap(assistant, () => root.OpenAsync(new AssistantPage())), Ui.Avatar(name, 0, 40) }
+        }, 1, 0);
         return grid;
     }
 
@@ -238,11 +253,7 @@ public sealed class HomeView : ContentView, ITabView
                 root.ShowTab("split");
                 return Task.CompletedTask;
             }),
-            ("chart", "Özet", () =>
-            {
-                root.ShowTab("summary");
-                return Task.CompletedTask;
-            }),
+            ("sparkle", "Asistan", () => root.OpenAsync(new AssistantPage())),
             ("pen", "Elle ekle", () => root.OpenAsync(new ReceiptEditPage(null)))
         };
 
