@@ -8,6 +8,8 @@ public interface IReceiptAnalyzer
 
     Task<Receipt> ReadReceiptAsync(byte[] jpegImage);
 
+    Task<SplitReceipt> ReadSplitReceiptAsync(byte[] jpegImage);
+
     Task<string> SummarizeMonthAsync(IReadOnlyList<Receipt> currentMonth, IReadOnlyList<Receipt> previousMonth);
 }
 

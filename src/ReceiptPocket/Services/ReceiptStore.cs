@@ -10,22 +10,45 @@ public sealed class ReceiptStore
     private readonly string filePath = Path.Combine(FileSystem.AppDataDirectory, "receipts.json");
     private List<Receipt>? receipts;
 
-    public IReadOnlyList<Receipt> All
-    {
-        get
-        {
-            receipts ??= Load();
-            return receipts.OrderByDescending(r => r.Date).ToList();
-        }
-    }
+    private List<Receipt> Items => receipts ??= Load();
+
+    public IReadOnlyList<Receipt> All => Items.OrderByDescending(r => r.Date).ToList();
 
     public IReadOnlyList<Receipt> ForMonth(DateTime month) =>
         All.Where(r => r.Date.Year == month.Year && r.Date.Month == month.Month).ToList();
 
+    public Receipt? Find(Guid id) => Items.FirstOrDefault(r => r.Id == id);
+
     public void Add(Receipt receipt)
     {
-        receipts ??= Load();
-        receipts.Add(receipt);
+        Items.Add(receipt);
+        Save();
+    }
+
+    public void Update(Receipt receipt)
+    {
+        var index = Items.FindIndex(r => r.Id == receipt.Id);
+        if (index < 0)
+        {
+            Items.Add(receipt);
+        }
+        else
+        {
+            Items[index] = receipt;
+        }
+
+        Save();
+    }
+
+    public void Delete(Guid id)
+    {
+        Items.RemoveAll(r => r.Id == id);
+        Save();
+    }
+
+    public void Reset()
+    {
+        receipts = SeedData();
         Save();
     }
 
@@ -33,11 +56,17 @@ public sealed class ReceiptStore
     {
         if (File.Exists(filePath))
         {
-            var json = File.ReadAllText(filePath);
-            var loaded = JsonSerializer.Deserialize<List<Receipt>>(json);
-            if (loaded is { Count: > 0 })
+            try
             {
-                return loaded;
+                var loaded = JsonSerializer.Deserialize<List<Receipt>>(File.ReadAllText(filePath));
+                if (loaded is not null)
+                {
+                    return loaded;
+                }
+            }
+            catch (JsonException)
+            {
+                File.Copy(filePath, filePath + ".corrupt", overwrite: true);
             }
         }
 
@@ -49,26 +78,44 @@ public sealed class ReceiptStore
 
     private void Save()
     {
-        File.WriteAllText(filePath, JsonSerializer.Serialize(receipts));
+        var tempPath = filePath + ".tmp";
+        File.WriteAllText(tempPath, JsonSerializer.Serialize(receipts));
+        File.Move(tempPath, filePath, overwrite: true);
     }
 
     private static List<Receipt> SeedData()
     {
-        var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var today = DateTime.Today;
+        var month = new DateTime(today.Year, today.Month, 1);
         var previous = month.AddMonths(-1);
+        DateTime Day(int day) => month.AddDays(Math.Min(day, today.Day) - 1);
+
         return
         [
-            new() { Merchant = "A101", Date = month.AddDays(1), Total = 486.75m, Category = "Market" },
-            new() { Merchant = "Kahve Dünyası", Date = month.AddDays(2), Total = 145.00m, Category = "Yemek" },
-            new() { Merchant = "İstanbulkart Dolum", Date = month.AddDays(3), Total = 500.00m, Category = "Ulaşım" },
-            new() { Merchant = "Turkcell Fatura", Date = month.AddDays(4), Total = 389.90m, Category = "Fatura" },
-            new() { Merchant = "Burger King", Date = month.AddDays(6), Total = 289.00m, Category = "Yemek" },
-            new() { Merchant = "LC Waikiki", Date = month.AddDays(8), Total = 749.99m, Category = "Giyim" },
+            new()
+            {
+                Merchant = "Migros", Date = today.AddHours(10).AddMinutes(42), HasTime = true, Total = 312.40m,
+                Category = "Market", Payment = "Kredi kartı", ReadByAi = true,
+                Items =
+                [
+                    new() { Name = "Süt 1 L", Price = 42.90m },
+                    new() { Name = "Tam buğday ekmek", Price = 25.00m },
+                    new() { Name = "Yumurta 15'li", Price = 119.50m },
+                    new() { Name = "Domates 1 kg", Price = 49.90m },
+                    new() { Name = "Beyaz peynir", Price = 75.10m }
+                ]
+            },
+            new() { Merchant = "LC Waikiki", Date = Day(9), Total = 749.99m, Category = "Giyim", Payment = "Kredi kartı" },
+            new() { Merchant = "Burger King", Date = Day(7), Total = 289.00m, Category = "Yemek", Payment = "Kredi kartı" },
+            new() { Merchant = "Turkcell", Date = Day(5), Total = 389.90m, Category = "Fatura" },
+            new() { Merchant = "İstanbulkart", Date = Day(4), Total = 500.00m, Category = "Ulaşım", Payment = "Nakit" },
+            new() { Merchant = "Kahve Dünyası", Date = Day(3), Total = 145.00m, Category = "Yemek", Payment = "Kredi kartı" },
+            new() { Merchant = "A101", Date = Day(2), Total = 486.75m, Category = "Market", Payment = "Nakit" },
             new() { Merchant = "Migros", Date = previous.AddDays(3), Total = 612.40m, Category = "Market" },
             new() { Merchant = "Dominos", Date = previous.AddDays(7), Total = 420.00m, Category = "Yemek" },
             new() { Merchant = "Starbucks", Date = previous.AddDays(12), Total = 210.00m, Category = "Yemek" },
             new() { Merchant = "Shell", Date = previous.AddDays(15), Total = 900.00m, Category = "Ulaşım" },
-            new() { Merchant = "Enerjisa Fatura", Date = previous.AddDays(20), Total = 455.30m, Category = "Fatura" }
+            new() { Merchant = "Enerjisa", Date = previous.AddDays(20), Total = 455.30m, Category = "Fatura" }
         ];
     }
 }

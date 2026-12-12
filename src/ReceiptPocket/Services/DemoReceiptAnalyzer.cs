@@ -8,13 +8,17 @@ public sealed class DemoReceiptAnalyzer : IReceiptAnalyzer
 
     public async Task<Receipt> ReadReceiptAsync(byte[] jpegImage)
     {
-        await Task.Delay(1800);
+        await Task.Delay(2600);
+        var now = DateTime.Now;
         return new Receipt
         {
             Merchant = "Migros",
-            Date = DateTime.Today,
+            Date = now.Date.AddHours(now.Hour).AddMinutes(now.Minute),
+            HasTime = true,
             Total = 312.40m,
             Category = "Market",
+            Payment = "Kredi kartı",
+            ReadByAi = true,
             Items =
             [
                 new() { Name = "Süt 1 L", Price = 42.90m },
@@ -22,6 +26,26 @@ public sealed class DemoReceiptAnalyzer : IReceiptAnalyzer
                 new() { Name = "Yumurta 15'li", Price = 119.50m },
                 new() { Name = "Domates 1 kg", Price = 49.90m },
                 new() { Name = "Beyaz peynir", Price = 75.10m }
+            ]
+        };
+    }
+
+    public async Task<SplitReceipt> ReadSplitReceiptAsync(byte[] jpegImage)
+    {
+        await Task.Delay(2600);
+        return new SplitReceipt
+        {
+            Merchant = "Migros",
+            Category = "Market",
+            Items =
+            [
+                new() { Name = "Bira 6'lı", Price = 210.00m, SuggestedPersonal = true, AiSuggested = true },
+                new() { Name = "Sigara", Price = 90.00m, SuggestedPersonal = true, AiSuggested = true },
+                new() { Name = "Tavuk kanat 2 kg", Price = 480.00m },
+                new() { Name = "Mangal kömürü", Price = 175.00m },
+                new() { Name = "Kola 2,5 L × 3", Price = 135.00m },
+                new() { Name = "Çekirdek", Price = 90.00m },
+                new() { Name = "Ekmek 4 adet", Price = 60.00m }
             ]
         };
     }

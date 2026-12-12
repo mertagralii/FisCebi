@@ -1,5 +1,6 @@
 using System.Globalization;
 using ReceiptPocket.Pages;
+using ReceiptPocket.Services;
 
 namespace ReceiptPocket;
 
@@ -11,14 +12,16 @@ public sealed class App : Application
         CultureInfo.DefaultThreadCurrentCulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture;
         UserAppTheme = AppTheme.Light;
+        AppState.EnsureSeedData();
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        var navigation = new NavigationPage(new ReceiptListPage())
+        var navigation = new NavigationPage(new RootPage())
         {
-            BarBackgroundColor = Theme.Surface,
-            BarTextColor = Theme.Text
+            BarBackgroundColor = Theme.PageBackground,
+            BarTextColor = Theme.Text,
+            BackgroundColor = Theme.PageBackground
         };
         return new Window(navigation);
     }

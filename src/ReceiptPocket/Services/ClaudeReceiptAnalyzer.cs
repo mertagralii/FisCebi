@@ -30,39 +30,134 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
         var categories = string.Join(", ", Theme.Categories);
         var instruction =
             "Bu görsel bir alışveriş fişi ya da fatura. Bilgileri oku ve SADECE şu biçimde geçerli bir JSON döndür, başka metin yazma: " +
-            "{\"merchant\": \"mağaza adı\", \"date\": \"yyyy-MM-dd\", \"total\": 123.45, \"category\": \"kategori\", " +
-            "\"items\": [{\"name\": \"ürün\", \"price\": 12.5}]}. " +
-            $"category şunlardan biri olmalı: {categories}. Tarih okunamazsa bugünün tarihini kullan: {DateTime.Today:yyyy-MM-dd}.";
+            "{\"merchant\": \"mağaza adı\", \"date\": \"yyyy-MM-dd\", \"time\": \"HH:mm\", \"total\": 123.45, \"category\": \"kategori\", " +
+            "\"payment\": \"Kredi kartı\", \"items\": [{\"name\": \"ürün\", \"price\": 12.5}]}. " +
+            $"category şunlardan biri olmalı: {categories}. payment \"Kredi kartı\", \"Nakit\" ya da boş metin olsun. " +
+            $"Saat okunamazsa time boş olsun. Tarih okunamazsa bugünün tarihini kullan: {DateTime.Today:yyyy-MM-dd}. " +
+            "Görsel bir fiş değilse ya da okunamıyorsa merchant boş ve total 0 olsun.";
 
-        var content = new JsonArray
+        var node = ParseObject(await SendAsync(ImageContent(jpegImage, instruction), 4096));
+        var receipt = new Receipt
         {
-            new JsonObject
-            {
-                ["type"] = "image",
-                ["source"] = new JsonObject
-                {
-                    ["type"] = "base64",
-                    ["media_type"] = "image/jpeg",
-                    ["data"] = Convert.ToBase64String(jpegImage)
-                }
-            },
-            new JsonObject { ["type"] = "text", ["text"] = instruction }
+            Merchant = node["merchant"]?.ToString().Trim() ?? "",
+            Total = ReadDecimal(node["total"]),
+            Category = node["category"]?.ToString() ?? "Diğer",
+            Payment = node["payment"]?.ToString().Trim() ?? "",
+            ReadByAi = true
         };
 
-        var text = await SendAsync(content, 1024);
-        return ParseReceipt(text);
+        if (DateTime.TryParseExact(node["date"]?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            receipt.Date = date;
+        }
+
+        if (TimeSpan.TryParseExact(node["time"]?.ToString(), @"hh\:mm", CultureInfo.InvariantCulture, out var time))
+        {
+            receipt.Date = receipt.Date.Date + time;
+            receipt.HasTime = true;
+        }
+
+        if (!Theme.Categories.Contains(receipt.Category))
+        {
+            receipt.Category = "Diğer";
+        }
+
+        if (receipt.Payment is not ("Kredi kartı" or "Nakit"))
+        {
+            receipt.Payment = "";
+        }
+
+        foreach (var item in (node["items"] as JsonArray ?? []))
+        {
+            receipt.Items.Add(new ReceiptItem
+            {
+                Name = item?["name"]?.ToString() ?? "",
+                Price = ReadDecimal(item?["price"])
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(receipt.Merchant) && receipt.Total == 0)
+        {
+            throw new ReceiptUnreadableException();
+        }
+
+        return receipt;
+    }
+
+    public async Task<SplitReceipt> ReadSplitReceiptAsync(byte[] jpegImage)
+    {
+        var categories = string.Join(", ", Theme.SplitCategories);
+        var instruction =
+            "Bu görsel, bir arkadaş grubunun ortak etkinliği (ör. mangal, piknik) için yapılmış bir alışverişin fişi. " +
+            "Kalemleri satır satır oku ve SADECE şu biçimde geçerli bir JSON döndür, başka metin yazma: " +
+            "{\"merchant\": \"mağaza adı\", \"category\": \"kategori\", \"items\": [{\"name\": \"ürün\", \"price\": 12.5, \"personal\": false}]}. " +
+            $"category şunlardan biri olmalı: {categories}. price o satırın toplam tutarı olsun. " +
+            "personal alanı: genelde tek bir kişinin kendisi için aldığı ürünlerde true olsun (sigara, tek kişilik alkol, kişisel bakım ürünü, " +
+            "kişisel atıştırmalık gibi); gruba ait yiyecek, içecek ve malzemelerde false olsun. Emin değilsen false yaz. " +
+            "Görsel bir fiş değilse items boş liste olsun.";
+
+        var node = ParseObject(await SendAsync(ImageContent(jpegImage, instruction), 4096));
+        var receipt = new SplitReceipt
+        {
+            Merchant = node["merchant"]?.ToString().Trim() ?? "",
+            Category = node["category"]?.ToString() ?? "Market"
+        };
+
+        if (!Theme.SplitCategories.Contains(receipt.Category))
+        {
+            receipt.Category = "Diğer";
+        }
+
+        foreach (var item in (node["items"] as JsonArray ?? []))
+        {
+            var personal = item?["personal"] is JsonValue value && value.GetValueKind() == JsonValueKind.True;
+            receipt.Items.Add(new SplitItem
+            {
+                Name = item?["name"]?.ToString() ?? "",
+                Price = ReadDecimal(item?["price"]),
+                SuggestedPersonal = personal,
+                AiSuggested = personal
+            });
+        }
+
+        if (receipt.Items.Count == 0)
+        {
+            throw new ReceiptUnreadableException();
+        }
+
+        if (string.IsNullOrWhiteSpace(receipt.Merchant))
+        {
+            receipt.Merchant = "Fiş";
+        }
+
+        return receipt;
     }
 
     public async Task<string> SummarizeMonthAsync(IReadOnlyList<Receipt> currentMonth, IReadOnlyList<Receipt> previousMonth)
     {
         var prompt =
             "Bir kullanıcının harcama verileri aşağıda. Ona Türkçe, samimi ve kısa (en fazla 3 cümle) bir aylık yorum yaz. " +
-            "En çok harcanan kategoriyi ve geçen aya göre belirgin değişimi söyle, bir pratik öneri ver. Emoji kullanma.\n\n" +
+            "En çok harcanan kategoriyi ve geçen aya göre belirgin değişimi söyle, bir pratik öneri ver. Emoji ve markdown kullanma.\n\n" +
             $"Bu ay:\n{Describe(currentMonth)}\n\nGeçen ay:\n{Describe(previousMonth)}";
 
         var content = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = prompt } };
         return (await SendAsync(content, 400)).Trim();
     }
+
+    private static JsonArray ImageContent(byte[] jpegImage, string instruction) =>
+    [
+        new JsonObject
+        {
+            ["type"] = "image",
+            ["source"] = new JsonObject
+            {
+                ["type"] = "base64",
+                ["media_type"] = "image/jpeg",
+                ["data"] = Convert.ToBase64String(jpegImage)
+            }
+        },
+        new JsonObject { ["type"] = "text", ["text"] = instruction }
+    ];
 
     private async Task<string> SendAsync(JsonArray content, int maxTokens)
     {
@@ -76,58 +171,74 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
             }
         };
 
-        using var response = await http.PostAsJsonAsync("v1/messages", body);
-        var raw = await response.Content.ReadAsStringAsync();
-        if (!response.IsSuccessStatusCode)
+        HttpResponseMessage response;
+        try
         {
-            throw new InvalidOperationException($"Yapay zekâ servisi hata verdi ({(int)response.StatusCode}).");
+            response = await http.PostAsJsonAsync("v1/messages", body);
+        }
+        catch (HttpRequestException)
+        {
+            throw new InvalidOperationException("İnternet bağlantısı kurulamadı. Bağlantını kontrol edip tekrar dene.");
+        }
+        catch (TaskCanceledException)
+        {
+            throw new InvalidOperationException("Yapay zekâ zamanında cevap vermedi. Tekrar dene.");
         }
 
-        var json = JsonNode.Parse(raw);
-        var blocks = json?["content"]?.AsArray() ?? [];
-        return string.Concat(blocks
-            .Where(b => b?["type"]?.GetValue<string>() == "text")
-            .Select(b => b!["text"]!.GetValue<string>()));
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException($"Yapay zekâ servisi hata verdi ({(int)response.StatusCode}).");
+            }
+
+            JsonNode? json;
+            try
+            {
+                json = JsonNode.Parse(await response.Content.ReadAsStringAsync());
+            }
+            catch (TaskCanceledException)
+            {
+                throw new InvalidOperationException("Yapay zekâ zamanında cevap vermedi. Tekrar dene.");
+            }
+            catch (HttpRequestException)
+            {
+                throw new InvalidOperationException("İnternet bağlantısı kesildi. Tekrar dene.");
+            }
+            catch (JsonException)
+            {
+                throw new InvalidOperationException("Yapay zekâ servisinden anlaşılmayan bir cevap geldi. Tekrar dene.");
+            }
+
+            if (json?["stop_reason"]?.GetValue<string>() == "max_tokens")
+            {
+                throw new InvalidOperationException("Fiş çok uzun olduğu için okuma yarıda kaldı. Bilgileri elle girebilirsin.");
+            }
+
+            var blocks = json?["content"] as JsonArray ?? [];
+            return string.Concat(blocks
+                .Where(b => b?["type"]?.GetValue<string>() == "text")
+                .Select(b => b!["text"]!.GetValue<string>()));
+        }
     }
 
-    private static Receipt ParseReceipt(string text)
+    private static JsonNode ParseObject(string text)
     {
         var start = text.IndexOf('{');
         var end = text.LastIndexOf('}');
         if (start < 0 || end <= start)
         {
-            throw new InvalidOperationException("Fiş okunamadı. Daha net bir fotoğraf dene.");
+            throw new ReceiptUnreadableException();
         }
 
-        var node = JsonNode.Parse(text[start..(end + 1)])!;
-        var receipt = new Receipt
+        try
         {
-            Merchant = node["merchant"]?.GetValue<string>() ?? "",
-            Total = ReadDecimal(node["total"]),
-            Category = node["category"]?.GetValue<string>() ?? "Diğer"
-        };
-
-        if (DateTime.TryParseExact(node["date"]?.GetValue<string>(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var date))
-        {
-            receipt.Date = date;
+            return JsonNode.Parse(text[start..(end + 1)]) ?? throw new ReceiptUnreadableException();
         }
-
-        if (!Theme.Categories.Contains(receipt.Category))
+        catch (JsonException)
         {
-            receipt.Category = "Diğer";
+            throw new ReceiptUnreadableException();
         }
-
-        foreach (var item in node["items"]?.AsArray() ?? [])
-        {
-            receipt.Items.Add(new ReceiptItem
-            {
-                Name = item?["name"]?.GetValue<string>() ?? "",
-                Price = ReadDecimal(item?["price"])
-            });
-        }
-
-        return receipt;
     }
 
     private static decimal ReadDecimal(JsonNode? node)
@@ -137,11 +248,14 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
             return 0m;
         }
 
-        return node.GetValueKind() == JsonValueKind.Number
-            ? node.GetValue<decimal>()
-            : decimal.TryParse(node.ToString().Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
-                ? value
-                : 0m;
+        if (node.GetValueKind() == JsonValueKind.Number)
+        {
+            return node.GetValue<decimal>();
+        }
+
+        return decimal.TryParse(node.ToString().Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : 0m;
     }
 
     private static string Describe(IReadOnlyList<Receipt> receipts)
@@ -157,3 +271,5 @@ public sealed class ClaudeReceiptAnalyzer : IReceiptAnalyzer
         return string.Join("\n", lines) + $"\nToplam: {receipts.Sum(r => r.Total):0.00} TL";
     }
 }
+
+public sealed class ReceiptUnreadableException() : Exception("Yapay zekâ mağaza adını ve toplam tutarı bulamadı.");
